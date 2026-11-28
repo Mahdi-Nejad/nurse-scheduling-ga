@@ -6,7 +6,7 @@ NIGHT = 3
 NUM_NURSES = 10
 NUM_DAYS = 14
 
-SENIORS = {0, 1, 2}
+SENIORS = {0, 1, 2, 3, 4}
 
 MIN_STAFF = {
     MORNING: 2,
