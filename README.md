@@ -34,3 +34,5 @@ The algorithm eliminates all hard constraint violations within the first ~50 gen
 ```bash
 pip install -r requirements.txt
 python main.py
+```
+Running the script outputs the final fitness score in the terminal and generates `convergence.png` and `schedule.html`.
