@@ -1,8 +1,7 @@
-import numpy as np
-from src.config import NUM_NURSES, NUM_DAYS
-from src.fitness import evaluate
+from src.ga_engine import run_ga
 
 if __name__ == "__main__":
-    sched = np.random.randint(0, 4, size=(NUM_NURSES, NUM_DAYS))
-    score, hard, soft = evaluate(sched)
-    print(f"score={score}, hard={hard}, soft={soft}")
+    best, (score, hard, soft), history = run_ga(pop_size=100, generations=300)
+    print("\nbest schedule found:")
+    print(best)
+    print(f"final -> score={score}, hard={hard}, soft={soft}")
