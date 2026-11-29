@@ -2,6 +2,7 @@ import numpy as np
 from src.config import ScheduleConfig
 from src.fitness import evaluate
 from src.operators import tournament_select, crossover, mutate
+from src.local_search import local_search
 
 
 def init_population(pop_size, cfg: ScheduleConfig):
@@ -79,5 +80,13 @@ def run_ga(
                 next_pop.append(mutate(c2, cfg, rate=current_mut_rate))
 
         pop = next_pop
+
+    if best_sched is not None:
+        ls_sched, (ls_fit, ls_hard, ls_soft) = local_search(best_sched, cfg)
+        if ls_fit > best_fitness:
+            if verbose:
+                print(f"local search | hard: {best_hard} -> {ls_hard} | soft: {best_soft:.3f} -> {ls_soft:.3f}")
+            best_sched = ls_sched
+            best_fitness, best_hard, best_soft = ls_fit, ls_hard, ls_soft
 
     return best_sched, (best_fitness, best_hard, best_soft), history

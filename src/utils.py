@@ -62,19 +62,21 @@ def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
 <meta charset="utf-8">
 <style>
   body {{ font-family: sans-serif; padding: 20px; }}
-  table {{ border-collapse: collapse; width: 100%; max-width: 1100px; }}
-  th, td {{ border: 1px solid #ccc; padding: 6px; font-size: 13px; }}
+  .table-wrap {{ overflow-x: auto; max-width: 100%; }}
+  table {{ border-collapse: collapse; width: max-content; min-width: 100%; }}
+  th, td {{ border: 1px solid #ccc; padding: 6px 8px; font-size: 13px; white-space: nowrap; }}
   th {{ background: #333; color: #fff; }}
+  th:first-child, td:first-child {{ position: sticky; left: 0; z-index: 2; }}
+  td:first-child {{ background: #fff; border-right: 2px solid #999; }}
 </style>
 </head>
 <body>
   <h2>Generated Nurse Schedule ({cfg.num_nurses} Nurses × {cfg.num_days} Days)</h2>
   <p><b>M</b>: Morning | <b>E</b>: Evening | <b>N</b>: Night | <b>OFF</b>: Day Off | <b>(Sr)</b>: Senior</p>
-  <table>
-    {"".join(rows)}
-  </table>
+  <div class="table-wrap">
+    <table>
+      {"".join(rows)}
+    </table>
+  </div>
 </body>
 </html>"""
-
-    with open(path, "w") as f:
-        f.write(html)

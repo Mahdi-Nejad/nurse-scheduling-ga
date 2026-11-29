@@ -1,6 +1,6 @@
-# Nurse Scheduling Problem (Genetic Algorithm)
+# Nurse Scheduling Problem (Memetic Genetic Algorithm)
 
-A from-scratch Python implementation of a Genetic Algorithm (using `numpy`) to solve the Nurse Scheduling Problem (NSP), supporting configurable hospital scales, lexicographic constraint handling, and automated testing.
+A from-scratch Python implementation of a Memetic Genetic Algorithm (using `numpy`) to solve the Nurse Scheduling Problem (NSP), supporting configurable hospital scales, lexicographic constraint handling, local search refinement, and automated testing.
 
 ## Problem Formulation
 Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell represents a shift:
@@ -27,11 +27,20 @@ Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell repre
 - **Selection:** Tournament selection (`k=3`) + Elitism.
 - **Crossover:** Day-based single-point crossover (swapping columns between parents).
 - **Mutation:** Hybrid random + targeted repair operator with an **adaptive mutation rate** that increases automatically during stagnation to maintain population diversity.
+- **Memetic Local Search:** A post-GA hill-climbing phase (`src/local_search.py`) performs targeted same-day swaps to balance night-shift distribution and satisfy day-off requests without introducing hard constraint violations.
 
 ## Convergence
 The algorithm eliminates all hard constraint violations within ~50 generations and continues optimizing soft penalties to produce a **feasible, high-quality** schedule:
 
 ![GA Convergence](convergence.png)
+
+## Sensitivity Analysis (10 Nurses × 14 Days, 300 Generations)
+
+| Population Size | Final Hard Violations | Final Soft Penalty | Runtime (s) | Notes |
+| :---: | :---: | :---: | :---: | :--- |
+| `50` | 0 | 0.300 | 10.39 | Fast convergence, minimal night-shift variance |
+| `120` | 0 | 1.300 | 23.61 | Feasible schedule with balanced exploration |
+| `200` | 0 | **0.000** | 40.62 | Local search refined `soft: 1.000 → 0.000` |
 
 ## How to Run
 ```bash
