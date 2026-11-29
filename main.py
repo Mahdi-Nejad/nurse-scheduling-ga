@@ -18,10 +18,7 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
 
-    if args.nurses == 10 and args.days == 14:
-        cfg = ScheduleConfig()
-    else:
-        cfg = ScheduleConfig.scaled(args.nurses, args.days)
+    cfg = ScheduleConfig.scaled(args.nurses, args.days)
 
     t0 = time.time()
     best, (fitness, hard, soft), history = run_ga(
