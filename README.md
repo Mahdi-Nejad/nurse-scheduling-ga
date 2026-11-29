@@ -30,7 +30,7 @@ Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell repre
 - **Memetic Local Search:** A post-GA hill-climbing phase (`src/local_search.py`) performs targeted same-day swaps to balance night-shift distribution and satisfy day-off requests without introducing hard constraint violations.
 
 ## Convergence
-The algorithm eliminates all hard constraint violations within ~50 generations for `10 × 14` and ~260 generations for `20 × 30` (shown below), then continues optimizing soft penalties to produce a **feasible, high-quality** schedule:
+The algorithm eliminates all hard constraint violations within ~50 generations for `10 × 14` and ~180 generations for `20 × 30` (shown below), then continues optimizing soft penalties to produce a **feasible, high-quality** schedule:
 
 ![GA Convergence](convergence.png)
 
