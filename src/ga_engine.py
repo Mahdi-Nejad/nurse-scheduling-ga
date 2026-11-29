@@ -24,7 +24,14 @@ def run_ga(
     verbose=True,
 ):
     pop = init_population(pop_size, cfg)
-    history = {"best_hard": [], "avg_hard": [], "best_soft": [], "avg_soft": []}
+    history = {
+        "best_hard": [],
+        "avg_hard": [],
+        "best_soft": [],
+        "avg_soft": [],
+        "feasible_gen": None,
+        "ls_soft": None,
+    }
 
     best_sched = None
     best_fitness = (float("-inf"), float("-inf"))
@@ -55,10 +62,16 @@ def run_ga(
                 current_mut_rate = min(max_mut_rate, current_mut_rate * 1.5)
                 stagnation = 0
 
+        if history["feasible_gen"] is None and best_hard == 0:
+            history["feasible_gen"] = gen
+
+        feasible_softs = [s for h, s in zip(hards, softs) if h == 0]
+        avg_feasible_soft = float(np.mean(feasible_softs)) if feasible_softs else float("nan")
+
         history["best_hard"].append(best_hard)
         history["avg_hard"].append(float(np.mean(hards)))
         history["best_soft"].append(best_soft)
-        history["avg_soft"].append(float(np.mean(softs)))
+        history["avg_soft"].append(avg_feasible_soft)
 
         if verbose and (gen % 50 == 0 or gen == generations - 1):
             print(
@@ -88,5 +101,6 @@ def run_ga(
                 print(f"local search | hard: {best_hard} -> {ls_hard} | soft: {best_soft:.3f} -> {ls_soft:.3f}")
             best_sched = ls_sched
             best_fitness, best_hard, best_soft = ls_fit, ls_hard, ls_soft
+            history["ls_soft"] = ls_soft
 
     return best_sched, (best_fitness, best_hard, best_soft), history
