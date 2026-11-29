@@ -3,6 +3,7 @@ from src.config import OFF, MORNING, EVENING, NIGHT, ScheduleConfig
 
 
 def tournament_select(population, fitnesses, rng: np.random.Generator, k=3):
+    k = min(k, len(population))
     idxs = rng.choice(len(population), size=k, replace=False)
     best_idx = max(idxs, key=lambda i: fitnesses[i])
     return population[best_idx].copy()
@@ -24,12 +25,12 @@ def mutate(
     rng: np.random.Generator,
     rate=0.015,
     smart_prob=0.6,
-    feasible_mode=False,
+    refine_mode=False,
 ):
     sched = schedule.copy()
 
-    if feasible_mode:
-        # Feasibility-preserving moves: trim overstaffing or swap two nurses on the same day
+    if refine_mode:
+        # Coverage-preserving moves: trim overstaffing or swap two nurses on the same day
         d = int(rng.integers(0, cfg.num_days))
         if rng.random() < 0.5:
             col = sched[:, d]
@@ -44,10 +45,11 @@ def mutate(
                     if removable:
                         sched[int(rng.choice(removable)), d] = OFF
                         return sched
-        else:
+        # Fallback to same-day swap (never falls through to destructive random bit-flips)
+        if cfg.num_nurses >= 2:
             n1, n2 = rng.choice(cfg.num_nurses, size=2, replace=False)
             sched[n1, d], sched[n2, d] = sched[n2, d], sched[n1, d]
-            return sched
+        return sched
 
     if rng.random() < smart_prob:
         if rng.random() < 0.5:
@@ -60,16 +62,18 @@ def mutate(
                     if len(off_nurses) > 0:
                         sched[int(rng.choice(off_nurses)), d] = shift
                         return sched
-        else:
-            # Repair rest violations (N -> M/E or E -> M)
-            for n in range(cfg.num_nurses):
-                for d in range(1, cfg.num_days):
-                    prev, curr = sched[n, d - 1], sched[n, d]
-                    if (prev == NIGHT and curr in (MORNING, EVENING)) or (
-                        prev == EVENING and curr == MORNING
-                    ):
-                        sched[n, d] = OFF
-                        return sched
+        elif cfg.num_days > 1:
+            # Unbiased repair of a random rest violation (N -> M/E or E -> M)
+            prev = sched[:, :-1]
+            curr = sched[:, 1:]
+            violations = np.argwhere(
+                ((prev == NIGHT) & ((curr == MORNING) | (curr == EVENING)))
+                | ((prev == EVENING) & (curr == MORNING))
+            )
+            if len(violations) > 0:
+                n_idx, d_prev = violations[int(rng.integers(len(violations)))]
+                sched[n_idx, d_prev + 1] = OFF
+                return sched
 
     mask = rng.random(sched.shape) < rate
     if np.any(mask):

@@ -18,8 +18,8 @@ def parse_args():
     parser.add_argument("--out-dir", type=str, default=".", help="Directory for output artifacts")
     args = parser.parse_args()
 
-    if args.nurses < 4:
-        parser.error("--nurses must be at least 4.")
+    if args.nurses < 6:
+        parser.error("--nurses must be at least 6.")
     if args.days < 1:
         parser.error("--days must be at least 1.")
     if args.pop < 4:

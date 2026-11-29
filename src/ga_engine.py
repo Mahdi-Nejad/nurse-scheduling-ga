@@ -27,6 +27,7 @@ def run_ga(
     if rng is None:
         rng = np.random.default_rng()
 
+    effective_elites = min(elite_size, max(1, pop_size // 4))
     pop = init_population(pop_size, cfg, rng)
     history = {
         "best_hard": [],
@@ -34,6 +35,7 @@ def run_ga(
         "best_soft": [],
         "avg_soft": [],
         "feasible_gen": None,
+        "ls_hard": None,
         "ls_soft": None,
     }
 
@@ -59,11 +61,10 @@ def run_ga(
             best_sched = pop[top_idx].copy()
             current_mut_rate = mut_rate
             stagnation = 0
-        else:
+        elif best_hard > 0:
             stagnation += 1
             if stagnation >= stagnation_limit:
-                cap = min(max_mut_rate, 0.03) if best_hard == 0 else max_mut_rate
-                current_mut_rate = min(cap, current_mut_rate * 1.5)
+                current_mut_rate = min(max_mut_rate, current_mut_rate * 1.5)
                 stagnation = 0
 
         if history["feasible_gen"] is None and best_hard == 0:
@@ -78,34 +79,36 @@ def run_ga(
         history["avg_soft"].append(avg_feasible_soft)
 
         if verbose and (gen % 50 == 0 or gen == generations - 1):
+            status = "mode=refine" if best_hard == 0 else f"mut={current_mut_rate:.3f}"
             print(
                 f"gen {gen:3d} | hard={best_hard:2d} (avg={history['avg_hard'][-1]:5.1f}) "
-                f"| soft={best_soft:5.2f} | mut={current_mut_rate:.3f}"
+                f"| soft={best_soft:5.2f} | {status}"
             )
 
         if best_hard == 0 and best_soft == 0.0:
             break
 
-        next_pop = [pop[i].copy() for i in ranked_idx[:elite_size]]
-        feasible_mode = best_hard == 0
+        next_pop = [pop[i].copy() for i in ranked_idx[:effective_elites]]
+        refine_mode = best_hard == 0
 
         while len(next_pop) < pop_size:
             p1 = tournament_select(pop, fitnesses, rng)
             p2 = tournament_select(pop, fitnesses, rng)
             c1, c2 = crossover(p1, p2, cfg, rng, rate=cx_rate)
-            next_pop.append(mutate(c1, cfg, rng, rate=current_mut_rate, feasible_mode=feasible_mode))
+            next_pop.append(mutate(c1, cfg, rng, rate=current_mut_rate, refine_mode=refine_mode))
             if len(next_pop) < pop_size:
-                next_pop.append(mutate(c2, cfg, rng, rate=current_mut_rate, feasible_mode=feasible_mode))
+                next_pop.append(mutate(c2, cfg, rng, rate=current_mut_rate, refine_mode=refine_mode))
 
         pop = next_pop
 
-    if best_sched is not None:
+    if best_sched is not None and not (best_hard == 0 and best_soft == 0.0):
         ls_sched, (ls_fit, ls_hard, ls_soft) = local_search(best_sched, cfg, rng=rng)
         if ls_fit > best_fitness:
             if verbose:
                 print(f"local search | hard: {best_hard} -> {ls_hard} | soft: {best_soft:.3f} -> {ls_soft:.3f}")
             best_sched = ls_sched
             best_fitness, best_hard, best_soft = ls_fit, ls_hard, ls_soft
+            history["ls_hard"] = ls_hard
             history["ls_soft"] = ls_soft
 
     return best_sched, (best_fitness, best_hard, best_soft), history

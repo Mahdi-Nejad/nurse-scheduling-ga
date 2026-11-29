@@ -40,7 +40,7 @@ def save_convergence_plot(history, path="convergence.png"):
             color="crimson",
             s=80,
             zorder=5,
-            label=f"Post-GA Local Search ({history['ls_soft']:.3f})",
+            label=f"Post-GA Local Search ({history['ls_soft']:.3f}" + (")" if history.get('ls_hard', 0) == 0 else f", hard={history['ls_hard']})"),
         )
     ax2.set_title("Soft Penalty (Off-Req + Overstaff + Fairness)")
     ax2.set_xlabel("Generation")

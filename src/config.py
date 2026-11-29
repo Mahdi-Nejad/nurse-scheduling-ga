@@ -26,9 +26,14 @@ class ScheduleConfig:
 
     @classmethod
     def scaled(cls, num_nurses: int, num_days: int):
-        """Auto-generate a feasible config for larger hospital scales."""
+        """Auto-generate a feasible config for configurable hospital scales."""
+        if num_nurses < 6:
+            raise ValueError("num_nurses must be at least 6 for a feasible 3-shift schedule.")
+        if num_days < 1:
+            raise ValueError("num_days must be at least 1.")
+
         seniors = set(range(num_nurses // 2))
-        per_shift = max(2, num_nurses // 5)
+        per_shift = max(1, num_nurses // 5)
 
         off_requests = {}
         for i, n in enumerate(range(0, num_nurses, 3)):
