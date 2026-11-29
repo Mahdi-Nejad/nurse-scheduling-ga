@@ -29,10 +29,19 @@ class ScheduleConfig:
         """Auto-generate a feasible config for larger hospital scales."""
         seniors = set(range(num_nurses // 2))
         per_shift = max(2, num_nurses // 5)
+
+        off_requests = {}
+        for i, n in enumerate(range(0, num_nurses, 3)):
+            d1 = (i * 4 + 2) % num_days
+            days = [d1]
+            if num_days >= 14 and i % 2 == 0 and d1 + 1 < num_days:
+                days.append(d1 + 1)
+            off_requests[n] = days
+
         return cls(
             num_nurses=num_nurses,
             num_days=num_days,
             seniors=seniors,
             min_staff={MORNING: per_shift, EVENING: per_shift, NIGHT: per_shift},
-            off_requests={0: [2, 3], num_nurses - 1: [num_days - 2]},
+            off_requests=off_requests,
         )

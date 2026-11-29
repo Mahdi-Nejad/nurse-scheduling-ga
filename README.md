@@ -19,7 +19,7 @@ Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell repre
 - Maximum 3 consecutive night shifts.
 
 **Soft Constraints** (optimized once hard violations reach zero):
-- Respect individual day-off requests.
+- Respect individual day-off requests (scaled proportionally with hospital size).
 - Fair distribution of night shifts across all nurses (minimizing exact standard deviation).
 
 ## Algorithm Design
@@ -30,7 +30,7 @@ Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell repre
 - **Post-GA Local Search:** A hill-climbing phase (`src/local_search.py`) applied after the GA loop performs targeted same-day swaps to balance night-shift distribution and satisfy day-off requests without introducing hard constraint violations.
 
 ## Convergence
-The algorithm eliminates all hard constraint violations within ~50 generations for `10 × 14` and at generation `171` for `20 × 30` (shown below), then continues optimizing soft penalties before the post-GA local search further refines the final schedule:
+The algorithm eliminates all hard constraint violations within ~50 generations for `10 × 14` and under 250 generations for `20 × 30` (shown below), then continues optimizing soft penalties before the post-GA local search further refines the final schedule:
 
 ![GA Convergence](convergence.png)
 
@@ -38,11 +38,11 @@ The algorithm eliminates all hard constraint violations within ~50 generations f
 
 | Population Size | Final Hard Violations (Mean ± Std) | Final Soft Penalty (Mean ± Std) | Runtime in s (Mean ± Std) |
 | :---: | :---: | :---: | :---: |
-| `50` | 0.00 ± 0.00 | 1.260 ± 0.647 | 9.44 ± 0.07 |
-| `120` | 0.00 ± 0.00 | 1.040 ± 0.742 | 22.39 ± 0.31 |
-| `200` | 0.00 ± 0.00 | **0.740 ± 0.500** | 37.21 ± 0.19 |
+| `50` | 0.20 ± 0.40 | 1.741 ± 1.512 | 9.66 ± 0.14 |
+| `120` | **0.00 ± 0.00** | **1.149 ± 0.776** | 22.90 ± 0.31 |
+| `200` | **0.00 ± 0.00** | 2.236 ± 0.730 | 37.59 ± 0.46 |
 
-- **Large-Scale Test (`20 Nurses × 30 Days`, `pop=150`, `gens=500`, `seed=42`):** Reached `hard=0` at generation `171` and `soft=2.824` via GA, then Post-GA Local Search reduced it to **`soft=1.477`** in `110.40s` (exported in `schedule.html`).
+- **Large-Scale Test (`20 Nurses × 30 Days`, `pop=200`, `gens=500`, `seed=42`):** Reached `hard=0` and `soft=5.487` via GA, then Post-GA Local Search reduced it to **`soft=4.458`** in `144.53s` (exported in `schedule.html`).
 
 ## Limitations & Future Work
 - **Overstaffing & Total Workload Fairness:** The current model enforces minimum shift coverage and night-shift fairness; future extensions can add soft penalties for overstaffing above target staffing levels and variance in total monthly shifts per nurse.
@@ -57,7 +57,7 @@ python main.py
 
 Run with custom parameters and a fixed seed for reproducibility:
 ```bash
-python main.py --nurses 20 --days 30 --pop 150 --gens 500 --seed 42
+python main.py --nurses 20 --days 30 --pop 200 --gens 500 --seed 42
 ```
 
 ## Running Tests
