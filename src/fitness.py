@@ -1,48 +1,61 @@
 import numpy as np
-from src.config import (
-    OFF, MORNING, EVENING, NIGHT,
-    NUM_NURSES, NUM_DAYS, SENIORS,
-    MIN_STAFF, MAX_CONSECUTIVE_DAYS,
-    OFF_REQUESTS, HARD_WEIGHT, SOFT_WEIGHT
-)
+from src.config import OFF, MORNING, EVENING, NIGHT, ScheduleConfig
 
 
-def evaluate(schedule):
+def evaluate(schedule, cfg: ScheduleConfig):
     hard = 0
-    soft = 0
+    soft = 0.0
 
-    for d in range(NUM_DAYS):
+    # 1. Daily staffing & senior presence
+    for d in range(cfg.num_days):
         col = schedule[:, d]
-        for shift, min_req in MIN_STAFF.items():
+        for shift, min_req in cfg.min_staff.items():
             assigned = np.where(col == shift)[0]
             if len(assigned) < min_req:
                 hard += min_req - len(assigned)
-            if not any(n in SENIORS for n in assigned):
+            if not any(n in cfg.seniors for n in assigned):
                 hard += 1
 
-    for n in range(NUM_NURSES):
-        streak = 0
-        for d in range(NUM_DAYS):
+    # 2. Nurse-level rest & consecutive shift constraints
+    for n in range(cfg.num_nurses):
+        work_streak = 0
+        night_streak = 0
+        for d in range(cfg.num_days):
             shift = schedule[n, d]
 
-            # no morning/evening right after a night shift
-            if d > 0 and schedule[n, d - 1] == NIGHT and shift in (MORNING, EVENING):
-                hard += 1
+            if d > 0:
+                prev = schedule[n, d - 1]
+                # No Morning/Evening right after Night
+                if prev == NIGHT and shift in (MORNING, EVENING):
+                    hard += 1
+                # No Morning right after Evening (insufficient rest)
+                if prev == EVENING and shift == MORNING:
+                    hard += 1
 
             if shift != OFF:
-                streak += 1
-                if streak > MAX_CONSECUTIVE_DAYS:
+                work_streak += 1
+                if work_streak > cfg.max_consecutive_days:
                     hard += 1
             else:
-                streak = 0
+                work_streak = 0
 
-    for n, days in OFF_REQUESTS.items():
-        for d in days:
-            if schedule[n, d] != OFF:
-                soft += 1
+            if shift == NIGHT:
+                night_streak += 1
+                if night_streak > cfg.max_consecutive_nights:
+                    hard += 1
+            else:
+                night_streak = 0
+
+    # 3. Soft constraints: day-off requests & night shift fairness
+    for n, days in cfg.off_requests.items():
+        if n < cfg.num_nurses:
+            for d in days:
+                if d < cfg.num_days and schedule[n, d] != OFF:
+                    soft += 1.0
 
     night_counts = np.sum(schedule == NIGHT, axis=1)
-    soft += int(np.std(night_counts) * 2)
+    soft += round(float(np.std(night_counts)), 3)
 
-    score = -(hard * HARD_WEIGHT + soft * SOFT_WEIGHT)
-    return score, hard, soft
+    # Lexicographic fitness tuple: strictly prioritizes hard=0 over soft
+    fitness = (-hard, -soft)
+    return fitness, hard, soft

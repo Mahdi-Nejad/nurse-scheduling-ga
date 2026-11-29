@@ -1,27 +1,38 @@
+from dataclasses import dataclass, field
+
 OFF = 0
 MORNING = 1
 EVENING = 2
 NIGHT = 3
 
-NUM_NURSES = 10
-NUM_DAYS = 14
 
-SENIORS = {0, 1, 2, 3, 4}
+@dataclass
+class ScheduleConfig:
+    num_nurses: int = 10
+    num_days: int = 14
+    seniors: set = field(default_factory=lambda: {0, 1, 2, 3, 4})
+    min_staff: dict = field(default_factory=lambda: {
+        MORNING: 2,
+        EVENING: 2,
+        NIGHT: 2,
+    })
+    max_consecutive_days: int = 5
+    max_consecutive_nights: int = 3
+    off_requests: dict = field(default_factory=lambda: {
+        0: [2, 3],
+        4: [6, 7],
+        8: [12],
+    })
 
-MIN_STAFF = {
-    MORNING: 2,
-    EVENING: 2,
-    NIGHT: 2,
-}
-
-MAX_CONSECUTIVE_DAYS = 5
-
-# {nurse_id: [requested_days_off]}
-OFF_REQUESTS = {
-    0: [2, 3],
-    4: [6, 7],
-    8: [12],
-}
-
-HARD_WEIGHT = 100
-SOFT_WEIGHT = 5
+    @classmethod
+    def scaled(cls, num_nurses: int, num_days: int):
+        """Auto-generate a feasible config for larger hospital scales."""
+        seniors = set(range(num_nurses // 2))
+        per_shift = max(2, num_nurses // 5)
+        return cls(
+            num_nurses=num_nurses,
+            num_days=num_days,
+            seniors=seniors,
+            min_staff={MORNING: per_shift, EVENING: per_shift, NIGHT: per_shift},
+            off_requests={0: [2, 3], num_nurses - 1: [num_days - 2]},
+        )

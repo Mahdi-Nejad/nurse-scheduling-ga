@@ -1,51 +1,83 @@
 import numpy as np
-from src.config import NUM_NURSES, NUM_DAYS
+from src.config import ScheduleConfig
 from src.fitness import evaluate
 from src.operators import tournament_select, crossover, mutate
 
 
-def init_population(pop_size):
-    return [np.random.randint(0, 4, size=(NUM_NURSES, NUM_DAYS)) for _ in range(pop_size)]
+def init_population(pop_size, cfg: ScheduleConfig):
+    return [
+        np.random.randint(0, 4, size=(cfg.num_nurses, cfg.num_days))
+        for _ in range(pop_size)
+    ]
 
 
-def run_ga(pop_size=100, generations=300, elite_size=4, cx_rate=0.8, mut_rate=0.05):
-    pop = init_population(pop_size)
-    history = []
+def run_ga(
+    cfg: ScheduleConfig,
+    pop_size=120,
+    generations=400,
+    elite_size=4,
+    cx_rate=0.8,
+    mut_rate=0.015,
+    max_mut_rate=0.08,
+    stagnation_limit=25,
+    verbose=True,
+):
+    pop = init_population(pop_size, cfg)
+    history = {"best_hard": [], "avg_hard": [], "best_soft": [], "avg_soft": []}
 
     best_sched = None
-    best_score = float("-inf")
+    best_fitness = (float("-inf"), float("-inf"))
     best_hard = 999
-    best_soft = 999
+    best_soft = 999.0
+
+    current_mut_rate = mut_rate
+    stagnation = 0
 
     for gen in range(generations):
-        evals = [evaluate(ind) for ind in pop]
-        scores = [e[0] for e in evals]
+        evals = [evaluate(ind, cfg) for ind in pop]
+        fitnesses = [e[0] for e in evals]
+        hards = [e[1] for e in evals]
+        softs = [e[2] for e in evals]
 
-        ranked_idx = np.argsort(scores)[::-1]
+        # Lexicographic ranking: strictly prioritizes fewer hard violations
+        ranked_idx = sorted(range(pop_size), key=lambda i: fitnesses[i], reverse=True)
         top_idx = ranked_idx[0]
 
-        if scores[top_idx] > best_score:
-            best_score, best_hard, best_soft = evals[top_idx]
+        if fitnesses[top_idx] > best_fitness:
+            best_fitness, best_hard, best_soft = evals[top_idx]
             best_sched = pop[top_idx].copy()
+            current_mut_rate = mut_rate
+            stagnation = 0
+        else:
+            stagnation += 1
+            if stagnation >= stagnation_limit:
+                current_mut_rate = min(max_mut_rate, current_mut_rate * 1.5)
+                stagnation = 0
 
-        history.append(best_score)
+        history["best_hard"].append(best_hard)
+        history["avg_hard"].append(float(np.mean(hards)))
+        history["best_soft"].append(best_soft)
+        history["avg_soft"].append(float(np.mean(softs)))
 
-        if gen % 50 == 0 or gen == generations - 1:
-            print(f"gen {gen:3d} | score={best_score:6.0f} | hard={best_hard:2d} | soft={best_soft:2d}")
+        if verbose and (gen % 50 == 0 or gen == generations - 1):
+            print(
+                f"gen {gen:3d} | hard={best_hard:2d} (avg={history['avg_hard'][-1]:5.1f}) "
+                f"| soft={best_soft:5.2f} | mut={current_mut_rate:.3f}"
+            )
 
-        if best_hard == 0 and best_soft == 0:
+        if best_hard == 0 and best_soft == 0.0:
             break
 
         next_pop = [pop[i].copy() for i in ranked_idx[:elite_size]]
 
         while len(next_pop) < pop_size:
-            p1 = tournament_select(pop, scores)
-            p2 = tournament_select(pop, scores)
-            c1, c2 = crossover(p1, p2, rate=cx_rate)
-            next_pop.append(mutate(c1, rate=mut_rate))
+            p1 = tournament_select(pop, fitnesses)
+            p2 = tournament_select(pop, fitnesses)
+            c1, c2 = crossover(p1, p2, cfg, rate=cx_rate)
+            next_pop.append(mutate(c1, cfg, rate=current_mut_rate))
             if len(next_pop) < pop_size:
-                next_pop.append(mutate(c2, rate=mut_rate))
+                next_pop.append(mutate(c2, cfg, rate=current_mut_rate))
 
         pop = next_pop
 
-    return best_sched, (best_score, best_hard, best_soft), history
+    return best_sched, (best_fitness, best_hard, best_soft), history

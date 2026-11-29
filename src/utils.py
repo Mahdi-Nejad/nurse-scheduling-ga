@@ -1,22 +1,35 @@
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from src.config import OFF, MORNING, EVENING, NIGHT, SENIORS, NUM_NURSES, NUM_DAYS
+import numpy as np
+from src.config import OFF, MORNING, EVENING, NIGHT, ScheduleConfig
 
 
 def save_convergence_plot(history, path="convergence.png"):
-    plt.figure(figsize=(8, 4))
-    plt.plot(history, linewidth=2)
-    plt.title("GA Convergence")
-    plt.xlabel("Generation")
-    plt.ylabel("Best Fitness Score")
-    plt.grid(True, linestyle="--", alpha=0.5)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
+
+    ax1.plot(history["best_hard"], label="Best Hard", linewidth=2)
+    ax1.plot(history["avg_hard"], label="Avg Hard", linestyle="--", alpha=0.7)
+    ax1.set_title("Hard Constraint Violations")
+    ax1.set_xlabel("Generation")
+    ax1.set_ylabel("Violations")
+    ax1.legend()
+    ax1.grid(True, linestyle="--", alpha=0.5)
+
+    ax2.plot(history["best_soft"], label="Best Soft", linewidth=2, color="green")
+    ax2.plot(history["avg_soft"], label="Avg Soft", linestyle="--", alpha=0.7, color="orange")
+    ax2.set_title("Soft Penalty (Off Requests + Night Std)")
+    ax2.set_xlabel("Generation")
+    ax2.set_ylabel("Penalty")
+    ax2.legend()
+    ax2.grid(True, linestyle="--", alpha=0.5)
+
     plt.tight_layout()
     plt.savefig(path, dpi=150)
     plt.close()
 
 
-def export_html(schedule, path="schedule.html"):
+def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
     labels = {OFF: "OFF", MORNING: "M", EVENING: "E", NIGHT: "N"}
     colors = {
         OFF: "#f0f0f0",
@@ -26,15 +39,21 @@ def export_html(schedule, path="schedule.html"):
     }
 
     rows = []
-    header = "<tr><th>Nurse</th>" + "".join(f"<th>D{d+1}</th>" for d in range(NUM_DAYS)) + "</tr>"
+    header = (
+        "<tr><th>Nurse</th>"
+        + "".join(f"<th>D{d+1}</th>" for d in range(cfg.num_days))
+        + "<th>Nights</th></tr>"
+    )
     rows.append(header)
 
-    for n in range(NUM_NURSES):
-        tag = " (Sr)" if n in SENIORS else ""
+    for n in range(cfg.num_nurses):
+        tag = " (Sr)" if n in cfg.seniors else ""
         cells = f"<td><b>Nurse {n+1}{tag}</b></td>"
-        for d in range(NUM_DAYS):
+        for d in range(cfg.num_days):
             s = schedule[n, d]
             cells += f'<td style="background:{colors[s]};text-align:center;">{labels[s]}</td>'
+        night_count = int(np.sum(schedule[n, :] == NIGHT))
+        cells += f'<td style="text-align:center;"><b>{night_count}</b></td>'
         rows.append(f"<tr>{cells}</tr>")
 
     html = f"""<!DOCTYPE html>
@@ -43,13 +62,13 @@ def export_html(schedule, path="schedule.html"):
 <meta charset="utf-8">
 <style>
   body {{ font-family: sans-serif; padding: 20px; }}
-  table {{ border-collapse: collapse; width: 100%; max-width: 900px; }}
-  th, td {{ border: 1px solid #ccc; padding: 8px; }}
+  table {{ border-collapse: collapse; width: 100%; max-width: 1100px; }}
+  th, td {{ border: 1px solid #ccc; padding: 6px; font-size: 13px; }}
   th {{ background: #333; color: #fff; }}
 </style>
 </head>
 <body>
-  <h2>Generated Nurse Schedule</h2>
+  <h2>Generated Nurse Schedule ({cfg.num_nurses} Nurses × {cfg.num_days} Days)</h2>
   <p><b>M</b>: Morning | <b>E</b>: Evening | <b>N</b>: Night | <b>OFF</b>: Day Off | <b>(Sr)</b>: Senior</p>
   <table>
     {"".join(rows)}
