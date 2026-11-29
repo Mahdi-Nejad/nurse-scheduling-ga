@@ -42,7 +42,7 @@ def save_convergence_plot(history, path="convergence.png"):
             zorder=5,
             label=f"Post-GA Local Search ({history['ls_soft']:.3f})",
         )
-    ax2.set_title("Soft Penalty (Off Requests + Night Std)")
+    ax2.set_title("Soft Penalty (Off-Req + Overstaff + Fairness)")
     ax2.set_xlabel("Generation")
     ax2.set_ylabel("Penalty")
     ax2.legend()

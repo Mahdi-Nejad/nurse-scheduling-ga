@@ -1,6 +1,6 @@
 import argparse
-import random
 import time
+from pathlib import Path
 import numpy as np
 from src.config import ScheduleConfig
 from src.ga_engine import run_ga
@@ -15,6 +15,7 @@ def parse_args():
     parser.add_argument("--gens", type=int, default=400, help="Number of generations")
     parser.add_argument("--mut", type=float, default=0.015, help="Base mutation rate")
     parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
+    parser.add_argument("--out-dir", type=str, default=".", help="Directory for output artifacts")
     args = parser.parse_args()
 
     if args.nurses < 4:
@@ -33,12 +34,13 @@ def parse_args():
 
 if __name__ == "__main__":
     args = parse_args()
-
-    if args.seed is not None:
-        random.seed(args.seed)
-        np.random.seed(args.seed)
-
+    rng = np.random.default_rng(args.seed)
     cfg = ScheduleConfig.scaled(args.nurses, args.days)
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    plot_path = out_dir / "convergence.png"
+    html_path = out_dir / "schedule.html"
 
     t0 = time.perf_counter()
     best, (_, hard, soft), history = run_ga(
@@ -46,10 +48,11 @@ if __name__ == "__main__":
         pop_size=args.pop,
         generations=args.gens,
         mut_rate=args.mut,
+        rng=rng,
     )
     elapsed = time.perf_counter() - t0
 
     print(f"\nfinal -> hard={hard}, soft={soft:.3f} | time={elapsed:.2f}s")
-    save_convergence_plot(history)
-    export_html(best, cfg)
-    print("saved convergence.png and schedule.html")
+    save_convergence_plot(history, path=str(plot_path))
+    export_html(best, cfg, path=str(html_path))
+    print(f"saved {plot_path} and {html_path}")

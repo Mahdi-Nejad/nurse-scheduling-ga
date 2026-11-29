@@ -5,9 +5,9 @@ from src.operators import tournament_select, crossover, mutate
 from src.local_search import local_search
 
 
-def init_population(pop_size, cfg: ScheduleConfig):
+def init_population(pop_size, cfg: ScheduleConfig, rng: np.random.Generator):
     return [
-        np.random.randint(0, 4, size=(cfg.num_nurses, cfg.num_days))
+        rng.integers(0, 4, size=(cfg.num_nurses, cfg.num_days))
         for _ in range(pop_size)
     ]
 
@@ -21,9 +21,13 @@ def run_ga(
     mut_rate=0.015,
     max_mut_rate=0.08,
     stagnation_limit=25,
+    rng: np.random.Generator = None,
     verbose=True,
 ):
-    pop = init_population(pop_size, cfg)
+    if rng is None:
+        rng = np.random.default_rng()
+
+    pop = init_population(pop_size, cfg, rng)
     history = {
         "best_hard": [],
         "avg_hard": [],
@@ -47,7 +51,6 @@ def run_ga(
         hards = [e[1] for e in evals]
         softs = [e[2] for e in evals]
 
-        # Lexicographic ranking: strictly prioritizes fewer hard violations
         ranked_idx = sorted(range(pop_size), key=lambda i: fitnesses[i], reverse=True)
         top_idx = ranked_idx[0]
 
@@ -59,7 +62,8 @@ def run_ga(
         else:
             stagnation += 1
             if stagnation >= stagnation_limit:
-                current_mut_rate = min(max_mut_rate, current_mut_rate * 1.5)
+                cap = min(max_mut_rate, 0.03) if best_hard == 0 else max_mut_rate
+                current_mut_rate = min(cap, current_mut_rate * 1.5)
                 stagnation = 0
 
         if history["feasible_gen"] is None and best_hard == 0:
@@ -83,19 +87,20 @@ def run_ga(
             break
 
         next_pop = [pop[i].copy() for i in ranked_idx[:elite_size]]
+        feasible_mode = best_hard == 0
 
         while len(next_pop) < pop_size:
-            p1 = tournament_select(pop, fitnesses)
-            p2 = tournament_select(pop, fitnesses)
-            c1, c2 = crossover(p1, p2, cfg, rate=cx_rate)
-            next_pop.append(mutate(c1, cfg, rate=current_mut_rate))
+            p1 = tournament_select(pop, fitnesses, rng)
+            p2 = tournament_select(pop, fitnesses, rng)
+            c1, c2 = crossover(p1, p2, cfg, rng, rate=cx_rate)
+            next_pop.append(mutate(c1, cfg, rng, rate=current_mut_rate, feasible_mode=feasible_mode))
             if len(next_pop) < pop_size:
-                next_pop.append(mutate(c2, cfg, rate=current_mut_rate))
+                next_pop.append(mutate(c2, cfg, rng, rate=current_mut_rate, feasible_mode=feasible_mode))
 
         pop = next_pop
 
     if best_sched is not None:
-        ls_sched, (ls_fit, ls_hard, ls_soft) = local_search(best_sched, cfg)
+        ls_sched, (ls_fit, ls_hard, ls_soft) = local_search(best_sched, cfg, rng=rng)
         if ls_fit > best_fitness:
             if verbose:
                 print(f"local search | hard: {best_hard} -> {ls_hard} | soft: {best_soft:.3f} -> {ls_soft:.3f}")

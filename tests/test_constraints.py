@@ -1,4 +1,3 @@
-import random
 import numpy as np
 from src.config import OFF, MORNING, EVENING, NIGHT, ScheduleConfig
 from src.fitness import evaluate
@@ -51,9 +50,25 @@ def test_off_request_soft_penalty():
     assert soft >= 1.0
 
 
+def test_overstaffing_soft_penalty():
+    cfg = ScheduleConfig(num_nurses=3, num_days=1, seniors={0}, min_staff={MORNING: 1}, off_requests={})
+    sched = np.array([[MORNING], [MORNING], [MORNING]])
+    _, hard, soft = evaluate(sched, cfg)
+    assert hard == 0
+    assert soft >= 1.0
+
+
+def test_total_workload_fairness_penalty():
+    cfg = ScheduleConfig(num_nurses=2, num_days=2, seniors={0}, min_staff={}, off_requests={})
+    balanced = np.array([[MORNING, OFF], [OFF, MORNING]])
+    unbalanced = np.array([[MORNING, MORNING], [OFF, OFF]])
+    _, _, soft_bal = evaluate(balanced, cfg)
+    _, _, soft_unbal = evaluate(unbalanced, cfg)
+    assert soft_unbal > soft_bal
+
+
 def test_ga_finds_feasible_schedule():
-    random.seed(42)
-    np.random.seed(42)
+    rng = np.random.default_rng(42)
     cfg = ScheduleConfig()
-    _, (_, hard, _), _ = run_ga(cfg, pop_size=120, generations=300, verbose=False)
+    _, (_, hard, _), _ = run_ga(cfg, pop_size=120, generations=300, rng=rng, verbose=False)
     assert hard == 0
