@@ -80,3 +80,6 @@ def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
   </div>
 </body>
 </html>"""
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)
