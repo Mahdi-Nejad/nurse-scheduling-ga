@@ -25,6 +25,15 @@ def save_convergence_plot(history, path="convergence.png"):
         ax2.axvline(feas_gen, color="red", linestyle=":", linewidth=1.5, label=f"Feasible (gen {feas_gen})")
     if history.get("ls_soft") is not None:
         last_gen = len(history["best_soft"]) - 1
+        last_ga_soft = history["best_soft"][-1]
+        ax2.plot(
+            [last_gen, last_gen],
+            [last_ga_soft, history["ls_soft"]],
+            color="crimson",
+            linestyle="--",
+            linewidth=1.5,
+            zorder=4,
+        )
         ax2.scatter(
             [last_gen],
             [history["ls_soft"]],
@@ -53,6 +62,14 @@ def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
         NIGHT: "#d1ecf1",
     }
 
+    off_reqs = set()
+    if isinstance(cfg.off_requests, dict):
+        for n_idx, days in cfg.off_requests.items():
+            for d_idx in days:
+                off_reqs.add((n_idx, d_idx))
+    else:
+        off_reqs = set(cfg.off_requests)
+
     rows = []
     header = (
         "<tr><th>Nurse</th>"
@@ -66,14 +83,18 @@ def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
         cells = f"<td><b>Nurse {n+1}{tag}</b></td>"
         for d in range(cfg.num_days):
             s = schedule[n, d]
-            cells += f'<td style="background:{colors[s]};text-align:center;">{labels[s]}</td>'
+            is_req = (n, d) in off_reqs
+            text = f"{labels[s]}*" if is_req else labels[s]
+            border = ""
+            if is_req:
+                border = "border:2px solid #28a745;" if s == OFF else "border:2px solid #dc3545;"
+            cells += f'<td style="background:{colors[s]};text-align:center;{border}">{text}</td>'
         total_shifts = int(np.sum(schedule[n, :] != OFF))
         night_count = int(np.sum(schedule[n, :] == NIGHT))
         cells += f'<td style="text-align:center;"><b>{total_shifts}</b></td>'
         cells += f'<td style="text-align:center;"><b>{night_count}</b></td>'
         rows.append(f"<tr>{cells}</tr>")
 
-    # Daily coverage summary rows for visual verification of hard constraints
     for shift_code, shift_name in [(MORNING, "Total M"), (EVENING, "Total E"), (NIGHT, "Total N")]:
         summary_cells = f'<td class="summary"><b>{shift_name}</b></td>'
         for d in range(cfg.num_days):
@@ -99,7 +120,7 @@ def export_html(schedule, cfg: ScheduleConfig, path="schedule.html"):
 </head>
 <body>
   <h2>Generated Nurse Schedule ({cfg.num_nurses} Nurses × {cfg.num_days} Days)</h2>
-  <p><b>M</b>: Morning | <b>E</b>: Evening | <b>N</b>: Night | <b>OFF</b>: Day Off | <b>(Sr)</b>: Senior</p>
+  <p><b>M</b>: Morning | <b>E</b>: Evening | <b>N</b>: Night | <b>OFF</b>: Day Off | <b>(Sr)</b>: Senior | <b>*</b>: Day-Off Request (Green border = granted, Red border = violated)</p>
   <div class="table-wrap">
     <table>
       {"".join(rows)}
