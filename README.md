@@ -30,7 +30,7 @@ Each chromosome is an `N × D` matrix (default `10 × 14`) where each cell repre
 - **Memetic Local Search:** A post-GA hill-climbing phase (`src/local_search.py`) performs targeted same-day swaps to balance night-shift distribution and satisfy day-off requests without introducing hard constraint violations.
 
 ## Convergence
-The algorithm eliminates all hard constraint violations within ~50 generations and continues optimizing soft penalties to produce a **feasible, high-quality** schedule:
+The algorithm eliminates all hard constraint violations within ~50 generations for `10 × 14` and ~260 generations for `20 × 30` (shown below), then continues optimizing soft penalties to produce a **feasible, high-quality** schedule:
 
 ![GA Convergence](convergence.png)
 
@@ -42,20 +42,9 @@ The algorithm eliminates all hard constraint violations within ~50 generations a
 | `120` | 0 | 1.300 | 23.61 | Feasible schedule with balanced exploration |
 | `200` | 0 | **0.000** | 40.62 | Local search refined `soft: 1.000 → 0.000` |
 
-- **Large-Scale Test (`20 Nurses × 30 Days`, `pop=150`, `gens=500`):** Reached `hard=0` and `soft=1.187` via GA, then Memetic Local Search reduced it to **`soft=0.458`** in `124.09s` (exported in `schedule.html`).
+- **Large-Scale Test (`20 Nurses × 30 Days`, `pop=150`, `gens=500`, `seed=42`):** Reached `hard=0` and `soft=2.824` via GA, then Memetic Local Search reduced it to **`soft=1.477`** in `111.89s` (exported in `schedule.html`).
 
 ## How to Run
 ```bash
 pip install -r requirements.txt
 python main.py
-```
-
-Run with custom parameters (e.g., larger hospital scale):
-```bash
-python main.py --nurses 20 --days 30 --pop 150 --gens 500
-```
-
-## Running Tests
-```bash
-pytest -v
-```
