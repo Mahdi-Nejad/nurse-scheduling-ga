@@ -48,3 +48,14 @@ The algorithm eliminates all hard constraint violations within ~50 generations f
 ```bash
 pip install -r requirements.txt
 python main.py
+```
+
+Run with custom parameters and a fixed seed for reproducibility:
+```bash
+python main.py --nurses 20 --days 30 --pop 150 --gens 500 --seed 42
+```
+
+## Running Tests
+```bash
+pytest -v
+```
